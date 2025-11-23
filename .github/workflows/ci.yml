@@ -1,0 +1,62 @@
+name: Mobile Accessibility PR Check (Python)
+
+on:
+  pull_request:
+
+jobs:
+
+  run-tests:
+    name: Run Mobile Tests
+    runs-on: ubuntu-latest
+    outputs:
+      lt-build-prefix: ${{ steps.set-prefix.outputs.lt-build-prefix }}
+
+    env:
+      LT_USERNAME: ${{ secrets.LT_USERNAME }}
+      LT_ACCESS_KEY: ${{ secrets.LT_ACCESS_KEY }}
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Set Build Prefix
+        id: set-prefix
+        run: echo "lt-build-prefix=PR-${{ github.event.pull_request.number }}-RUN-${{ github.run_id }}" >> $GITHUB_OUTPUT
+
+      - name: Export Build Prefix
+        run: echo "LT_BUILD_PREFIX=${{ steps.set-prefix.outputs.lt-build-prefix }}" >> $GITHUB_ENV
+
+      - name: Run LambdaTest Mobile Accessibility Test
+        run: python tests/mobile_test.py
+
+
+  accessibility-check:
+    name: Check Accessibility Violations
+    needs: run-tests
+    runs-on: ubuntu-latest
+
+    env:
+      LT_USERNAME: ${{ secrets.LT_USERNAME }}
+      LT_ACCESS_KEY: ${{ secrets.LT_ACCESS_KEY }}
+      LT_BUILD_PREFIX: ${{ needs.run-tests.outputs.lt-build-prefix }}
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Accessibility Check
+        run: python scripts/run_lt_accessibility_check.py
